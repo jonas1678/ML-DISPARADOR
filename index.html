@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ML DISPARADOR</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#10131c;color:#fff;font-family:Arial,sans-serif}
@@ -25,23 +23,25 @@ button.facebook{background:#1877f2}
 small,.muted{color:#aeb7c8}
 .product{border:1px solid #394358;border-radius:10px;padding:13px;margin:10px 0}
 .product a{color:#ff687c;word-break:break-all}
-#app{display:none}
-#message{padding:10px;color:#ffd66b}
+.product img{width:100%;max-width:220px;display:block;margin:12px 0;border-radius:10px;background:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1}
-#divulgacao{display:none}
+#app,#divulgacao{display:none}
+#message{padding:10px;color:#ffd66b}
+#arte{background:#fff;color:#171717;border-radius:14px;padding:20px;text-align:center;max-width:420px;margin:15px auto}
+#arte img{max-width:100%;max-height:260px;object-fit:contain}
+#arte h2{font-size:25px;color:#171717}
+#arte .preco{font-size:30px;color:#e52b43;font-weight:bold}
+#arte .rodape{background:#e52b43;color:white;padding:12px;border-radius:8px;font-weight:bold}
 </style>
 </head>
-
 <body>
-
 <header>
 <h1>ML DISPARADOR</h1>
 <p>Painel de marketing e divulgação de produtos</p>
 </header>
 
 <main>
-
 <div id="message">Conectando ao sistema...</div>
 
 <section id="login" class="card">
@@ -56,7 +56,6 @@ small,.muted{color:#aeb7c8}
 </section>
 
 <div id="app">
-
 <section class="card">
 <div class="row" style="align-items:center">
 <h2 style="flex:1">Meu painel</h2>
@@ -68,7 +67,6 @@ small,.muted{color:#aeb7c8}
 <section class="card">
 <h2>Adicionar produto</h2>
 <input id="nome" placeholder="Nome do produto">
-
 <select id="categoria">
 <option value="">Selecione a categoria</option>
 <option>Eletrônicos</option>
@@ -79,11 +77,9 @@ small,.muted{color:#aeb7c8}
 <option>Informática</option>
 <option>Outros</option>
 </select>
-
 <input id="preco" type="number" step="0.01" placeholder="Preço (ex: 99.90)">
-<input id="link_produto" type="url" placeholder="Link original do produto">
+<input id="link_produto" type="url" placeholder="Link original do produto no Mercado Livre">
 <input id="link_afiliado" type="url" placeholder="Seu link de afiliado">
-
 <button onclick="salvarProduto()">Salvar produto</button>
 </section>
 
@@ -95,208 +91,150 @@ small,.muted{color:#aeb7c8}
 
 <section class="card" id="divulgacao">
 <h2>🚀 Preparar divulgação</h2>
-<p class="muted">Seu anúncio promocional está pronto para compartilhar.</p>
+<div id="foto_status" class="muted">Buscando imagem do produto...</div>
+<img id="foto_produto" alt="Foto do produto" style="display:none;width:100%;max-width:300px;border-radius:12px;margin:10px 0;background:white">
 <textarea id="texto_anuncio" rows="10"></textarea>
 <button onclick="copiarAnuncio()">Copiar anúncio</button>
 <button class="whatsapp" onclick="compartilharWhatsApp()">WhatsApp</button>
 <button class="facebook" onclick="compartilharFacebook()">Facebook</button>
 <button class="secondary" onclick="prepararInstagram()">Instagram</button>
 <button class="secondary" onclick="prepararTikTok()">TikTok</button>
+<hr style="border-color:#394358;margin:20px 0">
+<h2>🎨 Arte promocional</h2>
+<p class="muted">Prévia da arte com foto, nome e preço do produto.</p>
+<div id="arte">
+<h2 id="arte_nome">OFERTA ESPECIAL</h2>
+<img id="arte_foto" alt="Imagem do produto">
+<div class="preco" id="arte_preco"></div>
+<p>Confira essa oferta!</p>
+<div class="rodape">COMPRE AGORA</div>
+</div>
+<button onclick="baixarArte()">⬇️ Baixar imagem da divulgação</button>
 </section>
-
 </div>
 </main>
 
 <script>
 const SUPABASE_URL = "https://lmghbswiyerkazxhomnq.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZyvMi0ULweSEy597trvVpQ_u2l4N97U";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+let produtoAtual = null;
+let imagemAtual = "";
 
 function mensagem(txt){
-  document.getElementById("message").textContent = txt;
+ document.getElementById("message").textContent=txt;
 }
 
 async function iniciar(){
-  try{
-    const {data,error} = await db.auth.getSession();
-    if(error){
-      mensagem("Erro de conexão: " + error.message);
-      return;
-    }
-
-    mostrarUsuario(data.session);
-
-    db.auth.onAuthStateChange((_event,session)=>{
-      mostrarUsuario(session);
-    });
-  }catch(error){
-    mensagem("Falha na conexão: " + error.message);
-  }
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error){mensagem("Erro de conexão: "+error.message);return}
+  mostrarUsuario(data.session);
+  db.auth.onAuthStateChange((_event,session)=>mostrarUsuario(session));
+ }catch(error){mensagem("Falha na conexão: "+error.message)}
 }
 
 function mostrarUsuario(session){
-  document.getElementById("login").style.display =
-    session ? "none" : "block";
-
-  document.getElementById("app").style.display =
-    session ? "block" : "none";
-
-  mensagem(session
-    ? "Conectado ao Supabase."
-    : "Entre ou crie sua conta para começar."
-  );
-
-  if(session) carregarProdutos();
+ document.getElementById("login").style.display=session?"none":"block";
+ document.getElementById("app").style.display=session?"block":"none";
+ mensagem(session?"Conectado ao Supabase.":"Entre ou crie sua conta para começar.");
+ if(session)carregarProdutos();
 }
 
 async function entrar(){
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  if(!email || !password){
-    mensagem("Preencha e-mail e senha.");
-    return;
-  }
-
-  const {error} = await db.auth.signInWithPassword({email,password});
-
-  if(error) mensagem("Erro ao entrar: " + error.message);
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email||!password){mensagem("Preencha e-mail e senha.");return}
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error)mensagem("Erro ao entrar: "+error.message);
 }
 
 async function cadastrar(){
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  if(!email || !password){
-    mensagem("Preencha e-mail e senha.");
-    return;
-  }
-
-  if(password.length < 6){
-    mensagem("A senha precisa ter pelo menos 6 caracteres.");
-    return;
-  }
-
-  const {data,error} = await db.auth.signUp({email,password});
-
-  if(error){
-    mensagem("Erro no cadastro: " + error.message);
-    return;
-  }
-
-  mensagem(data.session
-    ? "Conta criada com sucesso!"
-    : "Cadastro realizado! Confira seu e-mail."
-  );
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email||!password){mensagem("Preencha e-mail e senha.");return}
+ if(password.length<6){mensagem("A senha precisa ter pelo menos 6 caracteres.");return}
+ const {data,error}=await db.auth.signUp({email,password});
+ if(error){mensagem("Erro no cadastro: "+error.message);return}
+ mensagem(data.session?"Conta criada com sucesso!":"Cadastro realizado! Confira seu e-mail.");
 }
 
 async function sair(){
-  const {error} = await db.auth.signOut();
-  if(error) mensagem("Erro ao sair: " + error.message);
+ const {error}=await db.auth.signOut();
+ if(error)mensagem("Erro ao sair: "+error.message);
 }
 
 async function salvarProduto(){
-  const nome = document.getElementById("nome").value.trim();
-  const categoria = document.getElementById("categoria").value;
-  const preco = document.getElementById("preco").value;
-  const link_produto = document.getElementById("link_produto").value.trim();
-  const link_afiliado = document.getElementById("link_afiliado").value.trim();
+ const nome=document.getElementById("nome").value.trim();
+ const categoria=document.getElementById("categoria").value;
+ const preco=document.getElementById("preco").value;
+ const link_produto=document.getElementById("link_produto").value.trim();
+ const link_afiliado=document.getElementById("link_afiliado").value.trim();
 
-  if(!nome || !categoria || !preco || !link_afiliado){
-    mensagem("Preencha nome, categoria, preço e link de afiliado.");
-    return;
-  }
+ if(!nome||!categoria||!preco||!link_afiliado){
+  mensagem("Preencha nome, categoria, preço e link de afiliado.");return;
+ }
 
-  const {data:{user},error:userError} = await db.auth.getUser();
+ if(link_produto&&!linkProdutoValido(link_produto)){
+  mensagem("Confira o link original do produto.");return;
+ }
 
-  if(userError || !user){
-    mensagem("Faça login novamente.");
-    return;
-  }
+ const {data:{user},error:userError}=await db.auth.getUser();
+ if(userError||!user){mensagem("Faça login novamente.");return}
 
-  const {error} = await db.from("produtos").insert([{
-    nome,
-    categoria,
-    preco:Number(preco),
-    link_produto,
-    link_afiliado
-  }]);
+ const {error}=await db.from("produtos").insert([{
+  nome,categoria,preco:Number(preco),link_produto,link_afiliado
+ }]);
 
-  if(error){
-    mensagem("Erro ao salvar: " + error.message);
-    return;
-  }
+ if(error){mensagem("Erro ao salvar: "+error.message);return}
 
-  mensagem("Produto salvo na nuvem!");
+ mensagem("Produto salvo na nuvem!");
+ ["nome","preco","link_produto","link_afiliado"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("categoria").value="";
+ carregarProdutos();
+}
 
-  ["nome","preco","link_produto","link_afiliado"].forEach(id=>{
-    document.getElementById(id).value = "";
-  });
-
-  document.getElementById("categoria").value = "";
-
-  carregarProdutos();
+function linkProdutoValido(link){
+ try{
+  const u=new URL(link);
+  return u.hostname.includes("mercadolivre.")||u.hostname.includes("meli.la");
+ }catch(e){return false}
 }
 
 async function carregarProdutos(){
-  const area = document.getElementById("produtos");
-  area.innerHTML = "Carregando...";
+ const area=document.getElementById("produtos");
+ area.innerHTML="Carregando...";
+ const {data,error}=await db.from("produtos").select("*").order("created_at",{ascending:false});
+ if(error){area.textContent="Erro ao carregar: "+error.message;return}
+ if(!data.length){area.innerHTML="<p class='muted'>Nenhum produto cadastrado ainda.</p>";return}
+ area.innerHTML="";
 
-  const {data,error} = await db
-    .from("produtos")
-    .select("*")
-    .order("created_at",{ascending:false});
-
-  if(error){
-    area.textContent = "Erro ao carregar: " + error.message;
-    return;
-  }
-
-  if(!data.length){
-    area.innerHTML = "<p class='muted'>Nenhum produto cadastrado ainda.</p>";
-    return;
-  }
-
-  area.innerHTML = "";
-
-  data.forEach(p=>{
-    const item = document.createElement("div");
-    item.className = "product";
-
-    const nome = document.createElement("strong");
-    nome.textContent = p.nome;
-
-    const categoria = document.createElement("p");
-    categoria.textContent =
-      p.categoria + " • R$ " + Number(p.preco).toFixed(2);
-
-    const link = document.createElement("a");
-    link.href = p.link_afiliado;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "Abrir link de afiliado";
-
-    const divulgar = document.createElement("button");
-    divulgar.textContent = "🚀 DISPARAR ANÚNCIO";
-    divulgar.onclick = ()=>dispararAnuncio(p);
-
-    const excluir = document.createElement("button");
-    excluir.className = "delete";
-    excluir.textContent = "Excluir";
-    excluir.onclick = ()=>excluirProduto(p.id);
-
-    item.append(nome,categoria,link,document.createElement("br"),divulgar,excluir);
-    area.appendChild(item);
-  });
+ data.forEach(p=>{
+  const item=document.createElement("div");
+  item.className="product";
+  const nome=document.createElement("strong");
+  nome.textContent=p.nome;
+  const categoria=document.createElement("p");
+  categoria.textContent=p.categoria+" • R$ "+Number(p.preco).toFixed(2);
+  const link=document.createElement("a");
+  link.href=p.link_afiliado;link.target="_blank";link.rel="noopener noreferrer";
+  link.textContent="Abrir link de afiliado";
+  const divulgar=document.createElement("button");
+  divulgar.textContent="🚀 DISPARAR ANÚNCIO";
+  divulgar.onclick=()=>dispararAnuncio(p);
+  const excluir=document.createElement("button");
+  excluir.className="delete";excluir.textContent="Excluir";
+  excluir.onclick=()=>excluirProduto(p.id);
+  item.append(nome,categoria,link,document.createElement("br"),divulgar,excluir);
+  area.appendChild(item);
+ });
 }
 
 function dispararAnuncio(p){
-  const texto =
-`🔥 OFERTA ESPECIAL!
+ produtoAtual=p;
+ imagemAtual="";
+ const texto=`🔥 OFERTA ESPECIAL!
 
 ${p.nome}
 
@@ -309,64 +247,162 @@ ${p.link_afiliado}
 
 Aproveite essa oferta!`;
 
-  document.getElementById("texto_anuncio").value = texto;
+ document.getElementById("texto_anuncio").value=texto;
+ document.getElementById("divulgacao").style.display="block";
+ document.getElementById("foto_produto").style.display="none";
+ document.getElementById("foto_status").textContent="Buscando imagem do produto...";
+ document.getElementById("arte_nome").textContent=p.nome;
+ document.getElementById("arte_preco").textContent="R$ "+Number(p.preco).toFixed(2);
+ document.getElementById("arte_foto").src="";
+ document.getElementById("divulgacao").scrollIntoView({behavior:"smooth"});
+ buscarImagem(p);
+ mensagem("Anúncio preparado com sucesso!");
+}
 
-  const area = document.getElementById("divulgacao");
-  area.style.display = "block";
-  area.scrollIntoView({behavior:"smooth"});
+function extrairIdMercadoLivre(link){
+ if(!link)return null;
+ const encontrados=link.match(/MLB-?(\d+)/i);
+ return encontrados?"MLB"+encontrados[1]:null;
+}
 
-  mensagem("Anúncio preparado com sucesso!");
+async function buscarImagem(p){
+ const status=document.getElementById("foto_status");
+ const foto=document.getElementById("foto_produto");
+ const arteFoto=document.getElementById("arte_foto");
+
+ try{
+  if(!p.link_produto){
+   status.textContent="Este produto não tem link original cadastrado.";
+   return;
+  }
+
+  let destino=p.link_produto;
+  if(destino.includes("meli.la")){
+   status.textContent="Link encurtado. Para localizar a foto, cadastre o link completo do produto.";
+   return;
+  }
+
+  const id=extrairIdMercadoLivre(destino);
+  if(!id){
+   status.textContent="Não consegui identificar o código do produto nesse link.";
+   return;
+  }
+
+  const resposta=await fetch("https://api.mercadolibre.com/items/"+id);
+  if(!resposta.ok)throw new Error("Não foi possível consultar o produto.");
+  const dados=await resposta.json();
+  const urlImagem=dados.pictures&&dados.pictures.length?dados.pictures[0].secure_url:null;
+
+  if(!urlImagem)throw new Error("O produto não retornou uma foto.");
+  imagemAtual=urlImagem;
+  foto.src=urlImagem;
+  arteFoto.src=urlImagem;
+  foto.style.display="block";
+  status.textContent="Imagem original localizada!";
+  mensagem("Foto do produto encontrada.");
+ }catch(error){
+  status.textContent="Não foi possível buscar a foto automaticamente. Confira o link original.";
+  mensagem("A busca da imagem falhou: "+error.message);
+ }
 }
 
 async function copiarAnuncio(){
-  const texto = document.getElementById("texto_anuncio").value;
-
-  try{
-    await navigator.clipboard.writeText(texto);
-    mensagem("Anúncio copiado!");
-  }catch(error){
-    const campo = document.getElementById("texto_anuncio");
-    campo.select();
-    mensagem("Selecione e copie o anúncio.");
-  }
+ const texto=document.getElementById("texto_anuncio").value;
+ try{
+  await navigator.clipboard.writeText(texto);
+  mensagem("Anúncio copiado!");
+ }catch(error){
+  const campo=document.getElementById("texto_anuncio");
+  campo.select();
+  mensagem("Selecione e copie o anúncio.");
+ }
 }
 
 function compartilharWhatsApp(){
-  const texto = document.getElementById("texto_anuncio").value;
-  window.open("https://wa.me/?text=" + encodeURIComponent(texto),"_blank");
+ const texto=document.getElementById("texto_anuncio").value;
+ window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");
 }
 
 function compartilharFacebook(){
-  const texto = document.getElementById("texto_anuncio").value;
-  const url = "https://www.facebook.com/sharer/sharer.php?u=" +
-    encodeURIComponent(texto);
-  window.open(url,"_blank");
+ const url=produtoAtual?.link_afiliado||"";
+ if(!url){mensagem("Nenhum link de produto disponível.");return}
+ window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url),"_blank");
 }
 
 function prepararInstagram(){
-  copiarAnuncio();
-  mensagem("Texto copiado! Abra o Instagram e cole na publicação.");
-  window.open("https://www.instagram.com/","_blank");
+ copiarAnuncio();
+ window.open("https://www.instagram.com/","_blank");
+ mensagem("Texto copiado! Abra o Instagram e cole na publicação.");
 }
 
 function prepararTikTok(){
-  copiarAnuncio();
-  mensagem("Texto copiado! Abra o TikTok para criar sua publicação.");
-  window.open("https://www.tiktok.com/","_blank");
+ copiarAnuncio();
+ window.open("https://www.tiktok.com/","_blank");
+ mensagem("Texto copiado! Abra o TikTok e cole na publicação.");
+}
+
+async function baixarArte(){
+ if(!produtoAtual){mensagem("Selecione um produto primeiro.");return}
+ if(!imagemAtual){mensagem("Aguarde a foto do produto ser localizada.");return}
+
+ const imagem=new Image();
+ imagem.crossOrigin="anonymous";
+ imagem.onload=()=>{
+  try{
+   const canvas=document.createElement("canvas");
+   canvas.width=1080;canvas.height=1080;
+   const ctx=canvas.getContext("2d");
+
+   ctx.fillStyle="#111827";
+   ctx.fillRect(0,0,1080,1080);
+
+   ctx.fillStyle="#e52b43";
+   ctx.fillRect(0,0,1080,150);
+
+   ctx.fillStyle="#ffffff";
+   ctx.font="bold 58px Arial";
+   ctx.textAlign="center";
+   ctx.fillText("OFERTA ESPECIAL",540,95);
+
+   const maxW=650,maxH=490;
+   const escala=Math.min(maxW/imagem.width,maxH/imagem.height);
+   const w=imagem.width*escala,h=imagem.height*escala;
+   ctx.fillStyle="#ffffff";
+   ctx.fillRect((1080-w)/2,190+(490-h)/2,w,h);
+   ctx.drawImage(imagem,(1080-w)/2,190+(490-h)/2,w,h);
+
+   ctx.fillStyle="#ffffff";
+   ctx.font="bold 46px Arial";
+   const nome=produtoAtual.nome.length>32?produtoAtual.nome.slice(0,29)+"...":produtoAtual.nome;
+   ctx.fillText(nome,540,770);
+
+   ctx.fillStyle="#ff4057";
+   ctx.font="bold 82px Arial";
+   ctx.fillText("R$ "+Number(produtoAtual.preco).toFixed(2),540,880);
+
+   ctx.fillStyle="#ffffff";
+   ctx.font="bold 38px Arial";
+   ctx.fillText("COMPRE AGORA",540,990);
+
+   const a=document.createElement("a");
+   a.download="oferta-ml-disparador.png";
+   a.href=canvas.toDataURL("image/png");
+   a.click();
+   mensagem("Arte baixada com sucesso!");
+  }catch(error){
+   mensagem("O servidor da imagem não permitiu montar o arquivo. Tente outra foto.");
+  }
+ };
+ imagem.onerror=()=>mensagem("Não foi possível carregar a foto para montar a arte.");
+ imagem.src=imagemAtual;
 }
 
 async function excluirProduto(id){
-  if(!confirm("Deseja excluir este produto?")) return;
-
-  const {error} = await db.from("produtos").delete().eq("id",id);
-
-  if(error){
-    mensagem("Erro ao excluir: " + error.message);
-    return;
-  }
-
-  mensagem("Produto excluído.");
-  carregarProdutos();
+ if(!confirm("Deseja excluir este produto?"))return;
+ const {error}=await db.from("produtos").delete().eq("id",id);
+ if(error){mensagem("Erro ao excluir: "+error.message);return}
+ mensagem("Produto excluído.");
+ carregarProdutos();
 }
 
 iniciar();
