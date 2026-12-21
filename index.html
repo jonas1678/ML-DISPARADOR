@@ -1,142 +1,190 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ML DISPARADOR</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
-header{padding:20px;background:#141c31;border-bottom:1px solid #34405a}
-header h2{margin:0;color:#ef4444}
-main{max-width:850px;margin:auto;padding:20px}
-.card{background:#141c31;padding:18px;border-radius:14px;margin-bottom:16px}
-input,textarea,select{width:100%;padding:13px;margin:7px 0 13px;border-radius:8px;border:1px solid #34405a;background:#0b1020;color:white}
-button{padding:12px 17px;background:#ef4444;color:white;border:0;border-radius:8px;font-weight:bold;margin:4px;cursor:pointer}
-.secondary{background:#34405a}
-.item{padding:13px;border:1px solid #34405a;border-radius:9px;margin-top:10px}
-a{color:#93c5fd}
-small{color:#aab5ca}
+body{margin:0;background:#10131c;color:#fff;font-family:Arial,sans-serif}
+header{background:#191f2d;padding:20px;border-bottom:2px solid #e52b43}
+h1{margin:0;color:#ff4057;font-size:25px}
+header p{color:#aaa;margin:6px 0 0}
+main{max-width:850px;margin:auto;padding:18px}
+.card{background:#1b2231;padding:20px;border-radius:14px;margin-bottom:18px}
+h2{font-size:18px;margin-top:0}
+input,select{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #394358;border-radius:8px;background:#111724;color:white}
+button{padding:13px 17px;border:0;border-radius:8px;background:#e52b43;color:white;font-weight:bold;cursor:pointer;margin:4px 3px 4px 0}
+button.secondary{background:#344158}
+button.delete{background:#8d2638}
+small,.muted{color:#aeb7c8}
+.product{border:1px solid #394358;border-radius:10px;padding:13px;margin:10px 0}
+.product a{color:#ff687c;word-break:break-all}
+#app{display:none}
+#message{padding:10px;color:#ffd66b}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
 </style>
 </head>
 <body>
 <header>
-<h2>ML DISPARADOR</h2>
-<small>Central de marketing de afiliados</small>
+<h1>ML DISPARADOR</h1>
+<p>Painel de marketing e divulgação de produtos</p>
 </header>
 <main>
-<div class="card">
-<h2>Dashboard</h2>
-<p>Gerencie seus produtos e links de afiliados.</p>
-<h3 id="total">0 produtos cadastrados</h3>
-</div>
+<div id="message">Conectando ao sistema...</div>
 
-<div class="card">
-<h2>Cadastrar produto</h2>
-<label>Nome do produto</label>
+<section id="login" class="card">
+<h2>Acessar painel</h2>
+<input id="email" type="email" placeholder="Seu e-mail">
+<input id="password" type="password" placeholder="Sua senha">
+<div class="row">
+<button onclick="entrar()">Entrar</button>
+<button class="secondary" onclick="cadastrar()">Criar conta</button>
+</div>
+<small>Use seu e-mail e crie uma senha com pelo menos 6 caracteres.</small>
+</section>
+
+<div id="app">
+<section class="card">
+<div class="row" style="align-items:center">
+<h2 style="flex:1">Meu painel</h2>
+<button class="secondary" onclick="sair()">Sair</button>
+</div>
+<p class="muted">Seus produtos cadastrados ficam salvos na nuvem.</p>
+</section>
+
+<section class="card">
+<h2>Adicionar produto</h2>
 <input id="nome" placeholder="Nome do produto">
-
-<label>Categoria</label>
-<input id="categoria" placeholder="Ex.: Eletrônicos">
-
-<label>Preço</label>
-<input id="preco" type="number" placeholder="99.90">
-
-<label>Link do produto</label>
-<input id="produto" placeholder="https://...">
-
-<label>Link de afiliado</label>
-<input id="afiliado" placeholder="Cole seu link de afiliado">
-
-<button onclick="salvar()">Salvar produto</button>
-</div>
-
-<div class="card">
-<h2>Meus produtos</h2>
-<div id="lista"></div>
-</div>
-
-<div class="card">
-<h2>Gerador de divulgação</h2>
-<select id="rede">
-<option>Instagram</option>
-<option>Facebook</option>
-<option>TikTok</option>
-<option>WhatsApp</option>
+<select id="categoria">
+<option value="">Selecione a categoria</option>
+<option>Eletrônicos</option>
+<option>Casa e decoração</option>
+<option>Moda</option>
+<option>Beleza</option>
+<option>Esporte</option>
+<option>Informática</option>
+<option>Outros</option>
 </select>
-<input id="produtoTexto" placeholder="Nome do produto para divulgar">
-<button onclick="gerar()">Gerar texto</button>
-<textarea id="texto" rows="6" placeholder="Seu texto aparecerá aqui"></textarea>
-<button class="secondary" onclick="copiar()">Copiar texto</button>
+<input id="preco" type="number" step="0.01" placeholder="Preço (ex: 99.90)">
+<input id="link_produto" type="url" placeholder="Link original do produto">
+<input id="link_afiliado" type="url" placeholder="Seu link de afiliado">
+<button onclick="salvarProduto()">Salvar produto</button>
+</section>
+
+<section class="card">
+<h2>Meus produtos</h2>
+<button class="secondary" onclick="carregarProdutos()">Atualizar lista</button>
+<div id="produtos"></div>
+</section>
 </div>
 </main>
 
 <script>
-let produtos=JSON.parse(localStorage.getItem("mlprodutos")||"[]");
+const SUPABASE_URL = "https://lmghbswiyerkazxhomnq.supabase.co";
+const SUPABASE_KEY = "COLE_AQUI_SUA_CHAVE_PUBLICAVEL";
 
-function salvar(){
-let nome=document.getElementById("nome").value.trim();
-if(!nome){alert("Digite o nome do produto");return;}
-produtos.push({
-nome,
-categoria:document.getElementById("categoria").value,
-preco:document.getElementById("preco").value,
-produto:document.getElementById("produto").value,
-afiliado:document.getElementById("afiliado").value
-});
-localStorage.setItem("mlprodutos",JSON.stringify(produtos));
-["nome","categoria","preco","produto","afiliado"].forEach(id=>document.getElementById(id).value="");
-mostrar();
-alert("Produto cadastrado!");
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function mensagem(txt){
+ document.getElementById("message").textContent=txt;
 }
 
-function mostrar(){
-document.getElementById("total").textContent=produtos.length+" produtos cadastrados";
-let lista=document.getElementById("lista");
-lista.innerHTML="";
-produtos.forEach((p,i)=>{
-let div=document.createElement("div");
-div.className="item";
-let nome=document.createElement("strong");
-nome.textContent=p.nome;
-div.appendChild(nome);
-let info=document.createElement("p");
-info.textContent=p.categoria+" | R$ "+p.preco;
-div.appendChild(info);
-if(p.afiliado){
-let link=document.createElement("a");
-link.href=p.afiliado;
-link.target="_blank";
-link.rel="noopener";
-link.textContent="Abrir link de afiliado";
-div.appendChild(link);
+async function iniciar(){
+ if(SUPABASE_KEY.includes("sb_publishable_ZyvMi0ULweSEy597trvVpQ_u2l4N97U")){
+  mensagem("Falta configurar a chave publicável no código.");
+  return;
+ }
+ const {data:{session}}=await db.auth.getSession();
+ mostrarUsuario(session);
+ db.auth.onAuthStateChange((_event,session)=>mostrarUsuario(session));
 }
-let excluir=document.createElement("button");
-excluir.textContent="Excluir";
-excluir.onclick=()=>{produtos.splice(i,1);localStorage.setItem("mlprodutos",JSON.stringify(produtos));mostrar();};
-div.appendChild(excluir);
-lista.appendChild(div);
-});
+function mostrarUsuario(session){
+ document.getElementById("login").style.display=session?"none":"block";
+ document.getElementById("app").style.display=session?"block":"none";
+ mensagem(session?"Conectado ao Supabase.":"Entre ou crie sua conta para começar.");
+ if(session) carregarProdutos();
 }
+async function entrar(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error) mensagem("Erro ao entrar: "+error.message);
+}
+async function cadastrar(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(password.length<6){mensagem("A senha precisa ter pelo menos 6 caracteres.");return;}
+ const {data,error}=await db.auth.signUp({email,password});
+ if(error){mensagem("Erro no cadastro: "+error.message);return;}
+ if(!data.session) mensagem("Cadastro realizado! Confira seu e-mail para confirmar a conta.");
+ else mensagem("Conta criada com sucesso!");
+}
+async function sair(){
+ await db.auth.signOut();
+}
+async function salvarProduto(){
+ const nome=document.getElementById("nome").value.trim();
+ const categoria=document.getElementById("categoria").value;
+ const preco=document.getElementById("preco").value;
+ const link_produto=document.getElementById("link_produto").value.trim();
+ const link_afiliado=document.getElementById("link_afiliado").value.trim();
 
-function gerar(){
-let nome=document.getElementById("produtoTexto").value.trim();
-let rede=document.getElementById("rede").value;
-if(!nome){alert("Digite o nome do produto");return;}
-document.getElementById("texto").value=
-"🔥 OFERTA ESPECIAL!\n\n"+
-"Confira este produto: "+nome+"\n\n"+
-"Uma ótima oportunidade para conhecer!\n\n"+
-"👉 Acesse meu link de afiliado para conferir a oferta.\n\n"+
-"#ofertas #promoção #achadinhos";
+ if(!nome||!categoria||!preco||!link_afiliado){
+  mensagem("Preencha nome, categoria, preço e link de afiliado.");
+  return;
+ }
+ const {data:{user}}=await db.auth.getUser();
+ if(!user){mensagem("Faça login novamente.");return;}
+
+ const {error}=await db.from("produtos").insert([{
+  nome,categoria,preco:Number(preco),link_produto,link_afiliado
+ }]);
+ if(error){mensagem("Erro ao salvar: "+error.message);return;}
+
+ mensagem("Produto salvo na nuvem!");
+ ["nome","preco","link_produto","link_afiliado"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("categoria").value="";
+ carregarProdutos();
 }
-function copiar(){
-let texto=document.getElementById("texto");
-texto.select();
-document.execCommand("copy");
-alert("Texto copiado!");
+async function carregarProdutos(){
+ const area=document.getElementById("produtos");
+ area.innerHTML="Carregando...";
+ const {data,error}=await db.from("produtos").select("*").order("created_at",{ascending:false});
+ if(error){area.innerHTML="Erro ao carregar: "+error.message;return;}
+ if(!data.length){area.innerHTML="<p class='muted'>Nenhum produto cadastrado ainda.</p>";return;}
+ area.innerHTML="";
+ data.forEach(p=>{
+  const item=document.createElement("div");
+  item.className="product";
+  const nome=document.createElement("strong");
+  nome.textContent=p.nome;
+  const categoria=document.createElement("p");
+  categoria.textContent=p.categoria+" • R$ "+Number(p.preco).toFixed(2);
+  const link=document.createElement("a");
+  link.href=p.link_afiliado;
+  link.target="_blank";
+  link.rel="noopener noreferrer";
+  link.textContent="Abrir link de afiliado";
+  const excluir=document.createElement("button");
+  excluir.className="delete";
+  excluir.textContent="Excluir";
+  excluir.onclick=()=>excluirProduto(p.id);
+  item.append(nome,categoria,link,document.createElement("br"),excluir);
+  area.appendChild(item);
+ });
 }
-mostrar();
+async function excluirProduto(id){
+ if(!confirm("Deseja excluir este produto?"))return;
+ const {error}=await db.from("produtos").delete().eq("id",id);
+ if(error){mensagem("Erro ao excluir: "+error.message);return;}
+ mensagem("Produto excluído.");
+ carregarProdutos();
+}
+iniciar();
 </script>
 </body>
 </html>
