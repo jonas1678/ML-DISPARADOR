@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML DISPARADOR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
+header{padding:20px;background:#141c31;border-bottom:1px solid #34405a}
+header h2{margin:0;color:#ef4444}
+main{max-width:850px;margin:auto;padding:20px}
+.card{background:#141c31;padding:18px;border-radius:14px;margin-bottom:16px}
+input,textarea,select{width:100%;padding:13px;margin:7px 0 13px;border-radius:8px;border:1px solid #34405a;background:#0b1020;color:white}
+button{padding:12px 17px;background:#ef4444;color:white;border:0;border-radius:8px;font-weight:bold;margin:4px;cursor:pointer}
+.secondary{background:#34405a}
+.item{padding:13px;border:1px solid #34405a;border-radius:9px;margin-top:10px}
+a{color:#93c5fd}
+small{color:#aab5ca}
+</style>
+</head>
+<body>
+<header>
+<h2>ML DISPARADOR</h2>
+<small>Central de marketing de afiliados</small>
+</header>
+<main>
+<div class="card">
+<h2>Dashboard</h2>
+<p>Gerencie seus produtos e links de afiliados.</p>
+<h3 id="total">0 produtos cadastrados</h3>
+</div>
+
+<div class="card">
+<h2>Cadastrar produto</h2>
+<label>Nome do produto</label>
+<input id="nome" placeholder="Nome do produto">
+
+<label>Categoria</label>
+<input id="categoria" placeholder="Ex.: Eletrônicos">
+
+<label>Preço</label>
+<input id="preco" type="number" placeholder="99.90">
+
+<label>Link do produto</label>
+<input id="produto" placeholder="https://...">
+
+<label>Link de afiliado</label>
+<input id="afiliado" placeholder="Cole seu link de afiliado">
+
+<button onclick="salvar()">Salvar produto</button>
+</div>
+
+<div class="card">
+<h2>Meus produtos</h2>
+<div id="lista"></div>
+</div>
+
+<div class="card">
+<h2>Gerador de divulgação</h2>
+<select id="rede">
+<option>Instagram</option>
+<option>Facebook</option>
+<option>TikTok</option>
+<option>WhatsApp</option>
+</select>
+<input id="produtoTexto" placeholder="Nome do produto para divulgar">
+<button onclick="gerar()">Gerar texto</button>
+<textarea id="texto" rows="6" placeholder="Seu texto aparecerá aqui"></textarea>
+<button class="secondary" onclick="copiar()">Copiar texto</button>
+</div>
+</main>
+
+<script>
+let produtos=JSON.parse(localStorage.getItem("mlprodutos")||"[]");
+
+function salvar(){
+let nome=document.getElementById("nome").value.trim();
+if(!nome){alert("Digite o nome do produto");return;}
+produtos.push({
+nome,
+categoria:document.getElementById("categoria").value,
+preco:document.getElementById("preco").value,
+produto:document.getElementById("produto").value,
+afiliado:document.getElementById("afiliado").value
+});
+localStorage.setItem("mlprodutos",JSON.stringify(produtos));
+["nome","categoria","preco","produto","afiliado"].forEach(id=>document.getElementById(id).value="");
+mostrar();
+alert("Produto cadastrado!");
+}
+
+function mostrar(){
+document.getElementById("total").textContent=produtos.length+" produtos cadastrados";
+let lista=document.getElementById("lista");
+lista.innerHTML="";
+produtos.forEach((p,i)=>{
+let div=document.createElement("div");
+div.className="item";
+let nome=document.createElement("strong");
+nome.textContent=p.nome;
+div.appendChild(nome);
+let info=document.createElement("p");
+info.textContent=p.categoria+" | R$ "+p.preco;
+div.appendChild(info);
+if(p.afiliado){
+let link=document.createElement("a");
+link.href=p.afiliado;
+link.target="_blank";
+link.rel="noopener";
+link.textContent="Abrir link de afiliado";
+div.appendChild(link);
+}
+let excluir=document.createElement("button");
+excluir.textContent="Excluir";
+excluir.onclick=()=>{produtos.splice(i,1);localStorage.setItem("mlprodutos",JSON.stringify(produtos));mostrar();};
+div.appendChild(excluir);
+lista.appendChild(div);
+});
+}
+
+function gerar(){
+let nome=document.getElementById("produtoTexto").value.trim();
+let rede=document.getElementById("rede").value;
+if(!nome){alert("Digite o nome do produto");return;}
+document.getElementById("texto").value=
+"🔥 OFERTA ESPECIAL!\n\n"+
+"Confira este produto: "+nome+"\n\n"+
+"Uma ótima oportunidade para conhecer!\n\n"+
+"👉 Acesse meu link de afiliado para conferir a oferta.\n\n"+
+"#ofertas #promoção #achadinhos";
+}
+function copiar(){
+let texto=document.getElementById("texto");
+texto.select();
+document.execCommand("copy");
+alert("Texto copiado!");
+}
+mostrar();
+</script>
+</body>
+</html>
