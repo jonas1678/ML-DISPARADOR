@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -33,9 +34,11 @@ small,.muted{color:#aeb7c8}
 #arte h2{font-size:25px;color:#171717}
 #arte .preco{font-size:30px;color:#e52b43;font-weight:bold}
 #arte .rodape{background:#e52b43;color:white;padding:12px;border-radius:8px;font-weight:bold}
+#foto_manual{border:1px dashed #65718a;padding:15px}
 </style>
 </head>
 <body>
+
 <header>
 <h1>ML DISPARADOR</h1>
 <p>Painel de marketing e divulgação de produtos</p>
@@ -56,6 +59,7 @@ small,.muted{color:#aeb7c8}
 </section>
 
 <div id="app">
+
 <section class="card">
 <div class="row" style="align-items:center">
 <h2 style="flex:1">Meu painel</h2>
@@ -67,6 +71,7 @@ small,.muted{color:#aeb7c8}
 <section class="card">
 <h2>Adicionar produto</h2>
 <input id="nome" placeholder="Nome do produto">
+
 <select id="categoria">
 <option value="">Selecione a categoria</option>
 <option>Eletrônicos</option>
@@ -77,9 +82,11 @@ small,.muted{color:#aeb7c8}
 <option>Informática</option>
 <option>Outros</option>
 </select>
+
 <input id="preco" type="number" step="0.01" placeholder="Preço (ex: 99.90)">
-<input id="link_produto" type="url" placeholder="Link original do produto no Mercado Livre">
+<input id="link_produto" type="url" placeholder="Link original (opcional)">
 <input id="link_afiliado" type="url" placeholder="Seu link de afiliado">
+
 <button onclick="salvarProduto()">Salvar produto</button>
 </section>
 
@@ -91,17 +98,28 @@ small,.muted{color:#aeb7c8}
 
 <section class="card" id="divulgacao">
 <h2>🚀 Preparar divulgação</h2>
-<div id="foto_status" class="muted">Buscando imagem do produto...</div>
-<img id="foto_produto" alt="Foto do produto" style="display:none;width:100%;max-width:300px;border-radius:12px;margin:10px 0;background:white">
+
+<div id="foto_status" class="muted">Preparando imagem...</div>
+
+<img id="foto_produto" alt="Foto do produto"
+style="display:none;width:100%;max-width:300px;border-radius:12px;margin:10px 0;background:white">
+
+<p class="muted">Se a foto não aparecer automaticamente, escolha uma imagem na galeria:</p>
+<input id="foto_manual" type="file" accept="image/*" onchange="usarFotoManual(event)">
+
 <textarea id="texto_anuncio" rows="10"></textarea>
+
 <button onclick="copiarAnuncio()">Copiar anúncio</button>
 <button class="whatsapp" onclick="compartilharWhatsApp()">WhatsApp</button>
 <button class="facebook" onclick="compartilharFacebook()">Facebook</button>
 <button class="secondary" onclick="prepararInstagram()">Instagram</button>
 <button class="secondary" onclick="prepararTikTok()">TikTok</button>
+
 <hr style="border-color:#394358;margin:20px 0">
+
 <h2>🎨 Arte promocional</h2>
 <p class="muted">Prévia da arte com foto, nome e preço do produto.</p>
+
 <div id="arte">
 <h2 id="arte_nome">OFERTA ESPECIAL</h2>
 <img id="arte_foto" alt="Imagem do produto">
@@ -109,8 +127,10 @@ small,.muted{color:#aeb7c8}
 <p>Confira essa oferta!</p>
 <div class="rodape">COMPRE AGORA</div>
 </div>
+
 <button onclick="baixarArte()">⬇️ Baixar imagem da divulgação</button>
 </section>
+
 </div>
 </main>
 
@@ -121,6 +141,7 @@ const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let produtoAtual = null;
 let imagemAtual = "";
+let imagemTemporaria = "";
 
 function mensagem(txt){
  document.getElementById("message").textContent=txt;
@@ -132,7 +153,9 @@ async function iniciar(){
   if(error){mensagem("Erro de conexão: "+error.message);return}
   mostrarUsuario(data.session);
   db.auth.onAuthStateChange((_event,session)=>mostrarUsuario(session));
- }catch(error){mensagem("Falha na conexão: "+error.message)}
+ }catch(error){
+  mensagem("Falha na conexão: "+error.message);
+ }
 }
 
 function mostrarUsuario(session){
@@ -173,24 +196,36 @@ async function salvarProduto(){
  const link_afiliado=document.getElementById("link_afiliado").value.trim();
 
  if(!nome||!categoria||!preco||!link_afiliado){
-  mensagem("Preencha nome, categoria, preço e link de afiliado.");return;
+  mensagem("Preencha nome, categoria, preço e link de afiliado.");
+  return;
  }
 
  if(link_produto&&!linkProdutoValido(link_produto)){
-  mensagem("Confira o link original do produto.");return;
+  mensagem("Confira o link original do produto.");
+  return;
  }
 
  const {data:{user},error:userError}=await db.auth.getUser();
  if(userError||!user){mensagem("Faça login novamente.");return}
 
  const {error}=await db.from("produtos").insert([{
-  nome,categoria,preco:Number(preco),link_produto,link_afiliado
+  nome,
+  categoria,
+  preco:Number(preco),
+  link_produto:link_produto||null,
+  link_afiliado
  }]);
 
- if(error){mensagem("Erro ao salvar: "+error.message);return}
+ if(error){
+  mensagem("Erro ao salvar: "+error.message);
+  return;
+ }
 
  mensagem("Produto salvo na nuvem!");
- ["nome","preco","link_produto","link_afiliado"].forEach(id=>document.getElementById(id).value="");
+
+ ["nome","preco","link_produto","link_afiliado"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
  document.getElementById("categoria").value="";
  carregarProdutos();
 }
@@ -199,33 +234,56 @@ function linkProdutoValido(link){
  try{
   const u=new URL(link);
   return u.hostname.includes("mercadolivre.")||u.hostname.includes("meli.la");
- }catch(e){return false}
+ }catch(e){
+  return false;
+ }
 }
 
 async function carregarProdutos(){
  const area=document.getElementById("produtos");
  area.innerHTML="Carregando...";
- const {data,error}=await db.from("produtos").select("*").order("created_at",{ascending:false});
- if(error){area.textContent="Erro ao carregar: "+error.message;return}
- if(!data.length){area.innerHTML="<p class='muted'>Nenhum produto cadastrado ainda.</p>";return}
+
+ const {data,error}=await db.from("produtos")
+ .select("*")
+ .order("created_at",{ascending:false});
+
+ if(error){
+  area.textContent="Erro ao carregar: "+error.message;
+  return;
+ }
+
+ if(!data.length){
+  area.innerHTML="<p class='muted'>Nenhum produto cadastrado ainda.</p>";
+  return;
+ }
+
  area.innerHTML="";
 
  data.forEach(p=>{
   const item=document.createElement("div");
   item.className="product";
+
   const nome=document.createElement("strong");
   nome.textContent=p.nome;
+
   const categoria=document.createElement("p");
   categoria.textContent=p.categoria+" • R$ "+Number(p.preco).toFixed(2);
+
   const link=document.createElement("a");
-  link.href=p.link_afiliado;link.target="_blank";link.rel="noopener noreferrer";
+  link.href=p.link_afiliado;
+  link.target="_blank";
+  link.rel="noopener noreferrer";
   link.textContent="Abrir link de afiliado";
+
   const divulgar=document.createElement("button");
   divulgar.textContent="🚀 DISPARAR ANÚNCIO";
   divulgar.onclick=()=>dispararAnuncio(p);
+
   const excluir=document.createElement("button");
-  excluir.className="delete";excluir.textContent="Excluir";
+  excluir.className="delete";
+  excluir.textContent="Excluir";
   excluir.onclick=()=>excluirProduto(p.id);
+
   item.append(nome,categoria,link,document.createElement("br"),divulgar,excluir);
   area.appendChild(item);
  });
@@ -234,6 +292,16 @@ async function carregarProdutos(){
 function dispararAnuncio(p){
  produtoAtual=p;
  imagemAtual="";
+
+ if(imagemTemporaria){
+  URL.revokeObjectURL(imagemTemporaria);
+  imagemTemporaria="";
+ }
+
+ document.getElementById("foto_manual").value="";
+ document.getElementById("foto_produto").style.display="none";
+ document.getElementById("arte_foto").removeAttribute("src");
+
  const texto=`🔥 OFERTA ESPECIAL!
 
 ${p.nome}
@@ -249,12 +317,12 @@ Aproveite essa oferta!`;
 
  document.getElementById("texto_anuncio").value=texto;
  document.getElementById("divulgacao").style.display="block";
- document.getElementById("foto_produto").style.display="none";
- document.getElementById("foto_status").textContent="Buscando imagem do produto...";
+ document.getElementById("foto_status").textContent="Tentando localizar a foto do produto...";
  document.getElementById("arte_nome").textContent=p.nome;
  document.getElementById("arte_preco").textContent="R$ "+Number(p.preco).toFixed(2);
- document.getElementById("arte_foto").src="";
+
  document.getElementById("divulgacao").scrollIntoView({behavior:"smooth"});
+
  buscarImagem(p);
  mensagem("Anúncio preparado com sucesso!");
 }
@@ -267,47 +335,77 @@ function extrairIdMercadoLivre(link){
 
 async function buscarImagem(p){
  const status=document.getElementById("foto_status");
- const foto=document.getElementById("foto_produto");
- const arteFoto=document.getElementById("arte_foto");
 
  try{
-  if(!p.link_produto){
-   status.textContent="Este produto não tem link original cadastrado.";
-   return;
-  }
+  const link=p.link_produto||p.link_afiliado||"";
+  const id=extrairIdMercadoLivre(link);
 
-  let destino=p.link_produto;
-  if(destino.includes("meli.la")){
-   status.textContent="Link encurtado. Para localizar a foto, cadastre o link completo do produto.";
-   return;
-  }
-
-  const id=extrairIdMercadoLivre(destino);
   if(!id){
-   status.textContent="Não consegui identificar o código do produto nesse link.";
+   status.textContent="Não foi possível localizar a foto pelo link curto. Escolha uma imagem na galeria abaixo.";
    return;
   }
 
   const resposta=await fetch("https://api.mercadolibre.com/items/"+id);
-  if(!resposta.ok)throw new Error("Não foi possível consultar o produto.");
+
+  if(!resposta.ok){
+   throw new Error("Consulta da imagem indisponível.");
+  }
+
   const dados=await resposta.json();
-  const urlImagem=dados.pictures&&dados.pictures.length?dados.pictures[0].secure_url:null;
+  const urlImagem=dados.pictures&&dados.pictures.length
+   ?dados.pictures[0].secure_url:null;
 
   if(!urlImagem)throw new Error("O produto não retornou uma foto.");
-  imagemAtual=urlImagem;
-  foto.src=urlImagem;
-  arteFoto.src=urlImagem;
-  foto.style.display="block";
-  status.textContent="Imagem original localizada!";
-  mensagem("Foto do produto encontrada.");
+
+  const imagem=new Image();
+  imagem.onload=()=>{
+   imagemAtual=urlImagem;
+   document.getElementById("foto_produto").src=urlImagem;
+   document.getElementById("foto_produto").style.display="block";
+   document.getElementById("arte_foto").src=urlImagem;
+   status.textContent="Imagem original localizada!";
+   mensagem("Foto do produto encontrada.");
+  };
+  imagem.onerror=()=>{
+   status.textContent="Não foi possível carregar a imagem. Escolha uma foto da galeria.";
+  };
+  imagem.src=urlImagem;
+
  }catch(error){
-  status.textContent="Não foi possível buscar a foto automaticamente. Confira o link original.";
-  mensagem("A busca da imagem falhou: "+error.message);
+  status.textContent="Não foi possível buscar a foto automaticamente. Escolha uma imagem da galeria.";
  }
+}
+
+function usarFotoManual(event){
+ const arquivo=event.target.files&&event.target.files[0];
+ if(!arquivo)return;
+
+ if(!arquivo.type.startsWith("image/")){
+  mensagem("Escolha um arquivo de imagem.");
+  return;
+ }
+
+ if(imagemTemporaria){
+  URL.revokeObjectURL(imagemTemporaria);
+ }
+
+ imagemTemporaria=URL.createObjectURL(arquivo);
+ imagemAtual=imagemTemporaria;
+
+ const foto=document.getElementById("foto_produto");
+ const arteFoto=document.getElementById("arte_foto");
+
+ foto.src=imagemAtual;
+ arteFoto.src=imagemAtual;
+ foto.style.display="block";
+
+ document.getElementById("foto_status").textContent="Foto escolhida da galeria!";
+ mensagem("Foto carregada. Sua arte está pronta para baixar.");
 }
 
 async function copiarAnuncio(){
  const texto=document.getElementById("texto_anuncio").value;
+
  try{
   await navigator.clipboard.writeText(texto);
   mensagem("Anúncio copiado!");
@@ -325,7 +423,10 @@ function compartilharWhatsApp(){
 
 function compartilharFacebook(){
  const url=produtoAtual?.link_afiliado||"";
- if(!url){mensagem("Nenhum link de produto disponível.");return}
+ if(!url){
+  mensagem("Nenhum link de produto disponível.");
+  return;
+ }
  window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url),"_blank");
 }
 
@@ -342,15 +443,24 @@ function prepararTikTok(){
 }
 
 async function baixarArte(){
- if(!produtoAtual){mensagem("Selecione um produto primeiro.");return}
- if(!imagemAtual){mensagem("Aguarde a foto do produto ser localizada.");return}
+ if(!produtoAtual){
+  mensagem("Selecione um produto primeiro.");
+  return;
+ }
+
+ if(!imagemAtual){
+  mensagem("Escolha uma foto na galeria antes de baixar a arte.");
+  return;
+ }
 
  const imagem=new Image();
- imagem.crossOrigin="anonymous";
+
  imagem.onload=()=>{
   try{
    const canvas=document.createElement("canvas");
-   canvas.width=1080;canvas.height=1080;
+   canvas.width=1080;
+   canvas.height=1080;
+
    const ctx=canvas.getContext("2d");
 
    ctx.fillStyle="#111827";
@@ -364,16 +474,25 @@ async function baixarArte(){
    ctx.textAlign="center";
    ctx.fillText("OFERTA ESPECIAL",540,95);
 
-   const maxW=650,maxH=490;
+   const maxW=650;
+   const maxH=490;
    const escala=Math.min(maxW/imagem.width,maxH/imagem.height);
-   const w=imagem.width*escala,h=imagem.height*escala;
+   const w=imagem.width*escala;
+   const h=imagem.height*escala;
+   const x=(1080-w)/2;
+   const y=190+(490-h)/2;
+
    ctx.fillStyle="#ffffff";
-   ctx.fillRect((1080-w)/2,190+(490-h)/2,w,h);
-   ctx.drawImage(imagem,(1080-w)/2,190+(490-h)/2,w,h);
+   ctx.fillRect(x,y,w,h);
+   ctx.drawImage(imagem,x,y,w,h);
 
    ctx.fillStyle="#ffffff";
    ctx.font="bold 46px Arial";
-   const nome=produtoAtual.nome.length>32?produtoAtual.nome.slice(0,29)+"...":produtoAtual.nome;
+
+   const nome=produtoAtual.nome.length>32
+    ?produtoAtual.nome.slice(0,29)+"..."
+    :produtoAtual.nome;
+
    ctx.fillText(nome,540,770);
 
    ctx.fillStyle="#ff4057";
@@ -384,23 +503,44 @@ async function baixarArte(){
    ctx.font="bold 38px Arial";
    ctx.fillText("COMPRE AGORA",540,990);
 
-   const a=document.createElement("a");
-   a.download="oferta-ml-disparador.png";
-   a.href=canvas.toDataURL("image/png");
-   a.click();
-   mensagem("Arte baixada com sucesso!");
+   canvas.toBlob(blob=>{
+    if(!blob){
+     mensagem("Não foi possível gerar a imagem.");
+     return;
+    }
+
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.download="oferta-ml-disparador.png";
+    a.href=url;
+    a.click();
+
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    mensagem("Arte baixada com sucesso!");
+   },"image/png");
+
   }catch(error){
-   mensagem("O servidor da imagem não permitiu montar o arquivo. Tente outra foto.");
+   mensagem("Erro ao montar a arte: "+error.message);
   }
  };
- imagem.onerror=()=>mensagem("Não foi possível carregar a foto para montar a arte.");
+
+ imagem.onerror=()=>{
+  mensagem("Não foi possível carregar a foto para montar a arte.");
+ };
+
  imagem.src=imagemAtual;
 }
 
 async function excluirProduto(id){
  if(!confirm("Deseja excluir este produto?"))return;
+
  const {error}=await db.from("produtos").delete().eq("id",id);
- if(error){mensagem("Erro ao excluir: "+error.message);return}
+
+ if(error){
+  mensagem("Erro ao excluir: "+error.message);
+  return;
+ }
+
  mensagem("Produto excluído.");
  carregarProdutos();
 }
