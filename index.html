@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -15,10 +16,12 @@ header p{color:#aaa;margin:6px 0 0}
 main{max-width:850px;margin:auto;padding:18px}
 .card{background:#1b2231;padding:20px;border-radius:14px;margin-bottom:18px}
 h2{font-size:18px;margin-top:0}
-input,select{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #394358;border-radius:8px;background:#111724;color:white}
+input,select,textarea{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #394358;border-radius:8px;background:#111724;color:white}
 button{padding:13px 17px;border:0;border-radius:8px;background:#e52b43;color:white;font-weight:bold;cursor:pointer;margin:4px 3px 4px 0}
 button.secondary{background:#344158}
 button.delete{background:#8d2638}
+button.whatsapp{background:#168b52}
+button.facebook{background:#1877f2}
 small,.muted{color:#aeb7c8}
 .product{border:1px solid #394358;border-radius:10px;padding:13px;margin:10px 0}
 .product a{color:#ff687c;word-break:break-all}
@@ -26,28 +29,29 @@ small,.muted{color:#aeb7c8}
 #message{padding:10px;color:#ffd66b}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1}
+#divulgacao{display:none}
 </style>
 </head>
 
 <body>
+
 <header>
 <h1>ML DISPARADOR</h1>
 <p>Painel de marketing e divulgação de produtos</p>
 </header>
 
 <main>
+
 <div id="message">Conectando ao sistema...</div>
 
 <section id="login" class="card">
 <h2>Acessar painel</h2>
 <input id="email" type="email" placeholder="Seu e-mail">
 <input id="password" type="password" placeholder="Sua senha">
-
 <div class="row">
 <button onclick="entrar()">Entrar</button>
 <button class="secondary" onclick="cadastrar()">Criar conta</button>
 </div>
-
 <small>Use seu e-mail e uma senha com pelo menos 6 caracteres.</small>
 </section>
 
@@ -63,7 +67,6 @@ small,.muted{color:#aeb7c8}
 
 <section class="card">
 <h2>Adicionar produto</h2>
-
 <input id="nome" placeholder="Nome do produto">
 
 <select id="categoria">
@@ -90,6 +93,17 @@ small,.muted{color:#aeb7c8}
 <div id="produtos"></div>
 </section>
 
+<section class="card" id="divulgacao">
+<h2>🚀 Preparar divulgação</h2>
+<p class="muted">Seu anúncio promocional está pronto para compartilhar.</p>
+<textarea id="texto_anuncio" rows="10"></textarea>
+<button onclick="copiarAnuncio()">Copiar anúncio</button>
+<button class="whatsapp" onclick="compartilharWhatsApp()">WhatsApp</button>
+<button class="facebook" onclick="compartilharFacebook()">Facebook</button>
+<button class="secondary" onclick="prepararInstagram()">Instagram</button>
+<button class="secondary" onclick="prepararTikTok()">TikTok</button>
+</section>
+
 </div>
 </main>
 
@@ -107,9 +121,8 @@ function mensagem(txt){
 }
 
 async function iniciar(){
-  try {
+  try{
     const {data,error} = await db.auth.getSession();
-
     if(error){
       mensagem("Erro de conexão: " + error.message);
       return;
@@ -120,8 +133,7 @@ async function iniciar(){
     db.auth.onAuthStateChange((_event,session)=>{
       mostrarUsuario(session);
     });
-
-  } catch(error){
+  }catch(error){
     mensagem("Falha na conexão: " + error.message);
   }
 }
@@ -133,8 +145,7 @@ function mostrarUsuario(session){
   document.getElementById("app").style.display =
     session ? "block" : "none";
 
-  mensagem(
-    session
+  mensagem(session
     ? "Conectado ao Supabase."
     : "Entre ou crie sua conta para começar."
   );
@@ -151,10 +162,7 @@ async function entrar(){
     return;
   }
 
-  const {error} = await db.auth.signInWithPassword({
-    email,
-    password
-  });
+  const {error} = await db.auth.signInWithPassword({email,password});
 
   if(error) mensagem("Erro ao entrar: " + error.message);
 }
@@ -173,26 +181,21 @@ async function cadastrar(){
     return;
   }
 
-  const {data,error} = await db.auth.signUp({
-    email,
-    password
-  });
+  const {data,error} = await db.auth.signUp({email,password});
 
   if(error){
     mensagem("Erro no cadastro: " + error.message);
     return;
   }
 
-  if(!data.session){
-    mensagem("Cadastro realizado! Confira seu e-mail para confirmar a conta.");
-  } else {
-    mensagem("Conta criada com sucesso!");
-  }
+  mensagem(data.session
+    ? "Conta criada com sucesso!"
+    : "Cadastro realizado! Confira seu e-mail."
+  );
 }
 
 async function sair(){
   const {error} = await db.auth.signOut();
-
   if(error) mensagem("Erro ao sair: " + error.message);
 }
 
@@ -277,30 +280,85 @@ async function carregarProdutos(){
     link.rel = "noopener noreferrer";
     link.textContent = "Abrir link de afiliado";
 
+    const divulgar = document.createElement("button");
+    divulgar.textContent = "🚀 DISPARAR ANÚNCIO";
+    divulgar.onclick = ()=>dispararAnuncio(p);
+
     const excluir = document.createElement("button");
     excluir.className = "delete";
     excluir.textContent = "Excluir";
     excluir.onclick = ()=>excluirProduto(p.id);
 
-    item.append(
-      nome,
-      categoria,
-      link,
-      document.createElement("br"),
-      excluir
-    );
-
+    item.append(nome,categoria,link,document.createElement("br"),divulgar,excluir);
     area.appendChild(item);
   });
+}
+
+function dispararAnuncio(p){
+  const texto =
+`🔥 OFERTA ESPECIAL!
+
+${p.nome}
+
+💰 Por apenas R$ ${Number(p.preco).toFixed(2)}
+
+📦 Categoria: ${p.categoria}
+
+🛒 Confira aqui:
+${p.link_afiliado}
+
+Aproveite essa oferta!`;
+
+  document.getElementById("texto_anuncio").value = texto;
+
+  const area = document.getElementById("divulgacao");
+  area.style.display = "block";
+  area.scrollIntoView({behavior:"smooth"});
+
+  mensagem("Anúncio preparado com sucesso!");
+}
+
+async function copiarAnuncio(){
+  const texto = document.getElementById("texto_anuncio").value;
+
+  try{
+    await navigator.clipboard.writeText(texto);
+    mensagem("Anúncio copiado!");
+  }catch(error){
+    const campo = document.getElementById("texto_anuncio");
+    campo.select();
+    mensagem("Selecione e copie o anúncio.");
+  }
+}
+
+function compartilharWhatsApp(){
+  const texto = document.getElementById("texto_anuncio").value;
+  window.open("https://wa.me/?text=" + encodeURIComponent(texto),"_blank");
+}
+
+function compartilharFacebook(){
+  const texto = document.getElementById("texto_anuncio").value;
+  const url = "https://www.facebook.com/sharer/sharer.php?u=" +
+    encodeURIComponent(texto);
+  window.open(url,"_blank");
+}
+
+function prepararInstagram(){
+  copiarAnuncio();
+  mensagem("Texto copiado! Abra o Instagram e cole na publicação.");
+  window.open("https://www.instagram.com/","_blank");
+}
+
+function prepararTikTok(){
+  copiarAnuncio();
+  mensagem("Texto copiado! Abra o TikTok para criar sua publicação.");
+  window.open("https://www.tiktok.com/","_blank");
 }
 
 async function excluirProduto(id){
   if(!confirm("Deseja excluir este produto?")) return;
 
-  const {error} = await db
-    .from("produtos")
-    .delete()
-    .eq("id",id);
+  const {error} = await db.from("produtos").delete().eq("id",id);
 
   if(error){
     mensagem("Erro ao excluir: " + error.message);
